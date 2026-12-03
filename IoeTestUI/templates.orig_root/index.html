@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IOE Battery Contactor Control</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header>
+        <h1>IOE Battery Contactor Control</h1>
+        <div class="header-right">
+            <div id="conn-status" class="conn-status unknown">Connecting...</div>
+            <a class="btn btn-logout" href="/logout">Logout</a>
+        </div>
+    </header>
+
+    <main>
+        <div id="result-banner" class="result-banner hidden"></div>
+
+        <section class="panel">
+            <div class="panel-section">
+                <div class="panel-label">
+                    <h2>Select Strings</h2>
+                    <div class="select-actions">
+                        <button id="select-all" class="btn btn-ghost">Select All</button>
+                        <button id="select-clear" class="btn btn-ghost">Clear</button>
+                    </div>
+                </div>
+                <div class="chips">
+                    {% for n in range(1, 6) %}
+                    <button class="chip" data-string="{{ n }}">
+                        <span class="chip-name">String {{ n }}</span>
+                        <span class="chip-live" id="chip-live-{{ n }}">
+                            <span class="pre-badge" id="pre-{{ n }}">Pre:-</span>
+                            <span class="main-badge" id="main-{{ n }}">Main:-</span>
+                        </span>
+                        <span class="chip-status" id="chip-status-{{ n }}"></span>
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <div class="panel-label">
+                    <h2>Send Command</h2>
+                </div>
+                <div class="cmd-buttons">
+                    <button class="btn btn-pre-on"   data-action="preON">Pre ON</button>
+                    <button class="btn btn-pre-off"  data-action="preOFF">Pre OFF</button>
+                    <button class="btn btn-main-on"  data-action="mainON">Main ON</button>
+                    <button class="btn btn-main-off" data-action="mainOFF">Main OFF</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="history">
+            <h3>Recent Command Log</h3>
+            <ul id="history-list"></ul>
+        </section>
+
+        <section class="panel conv-panel">
+            <div class="panel-section">
+                <div class="panel-label">
+                    <h2>Converter Control</h2>
+                    <div id="conv-conn" class="conn-status unknown">Connecting...</div>
+                </div>
+
+                <div class="conv-row">
+                    <div class="conv-mode">
+                        <label>Mode</label>
+                        <div class="mode-toggle">
+                            <label class="mode-option">
+                                <input type="radio" name="conv-mode" value="CHG" checked>
+                                Charge
+                            </label>
+                            <label class="mode-option">
+                                <input type="radio" name="conv-mode" value="DCHG">
+                                Discharge
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="conv-current">
+                        <label for="conv-amps">Current (Amps) 0-320</label>
+                        <input type="number" id="conv-amps" min="0.1" max="320" step="0.1" value="7.5">
+                        <span id="conv-hex-preview" class="conv-hex-preview"></span>
+                    </div>
+                </div>
+
+                <div class="conv-actions">
+                    <button id="conv-on" class="btn btn-conv-on">Turn ON</button>
+                    <button id="conv-off" class="btn btn-conv-off">Turn OFF</button>
+                </div>
+
+                <div id="conv-step-log" class="conv-step-log"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
