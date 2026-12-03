@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AFE Converter Logs</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header>
+        <h1>AFE Converter Logs</h1>
+        <div class="header-right">
+            <a class="btn btn-nav" href="{{ url_for('index') }}">Back to Control</a>
+            <a class="btn btn-logout" href="/logout">Logout</a>
+        </div>
+    </header>
+
+    <main>
+        <section class="panel">
+            <div class="panel-section">
+                <div class="panel-label">
+                    <h2>AFE Converter Logs <span class="muted">(.log only)</span></h2>
+                    <button id="logs-refresh" class="btn btn-ghost">Refresh</button>
+                </div>
+                <div id="logs-dir" class="logs-dir"></div>
+                <div id="logs-status" class="logs-status">Loading...</div>
+                <div class="logs-table-wrap">
+                    <table class="logs-table">
+                        <thead>
+                            <tr>
+                                <th>File</th>
+                                <th>Size</th>
+                                <th>Modified</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="logs-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='logs.js') }}"></script>
+</body>
+</html>
