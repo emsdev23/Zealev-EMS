@@ -3,9 +3,16 @@ import threading
 import time
 import logging
 import json
+import os
+import sys
 from datetime import datetime
 
 import requests
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+from config_loader import load_config
 
 logging.basicConfig(
     level=logging.INFO,
@@ -13,15 +20,14 @@ logging.basicConfig(
 )
 logger = logging.getLogger("bmsController")
 
-file_path = "/home/tenet/ems/Creds/db_creds.json"
-with open(file_path, 'r') as file:
-    data = json.load(file)
+data = load_config()
+_ioe = data.get("ioe", {})
 
-BAT_SERVER_IP = data['ioe']['host']
-BAT_SERVER_PORT = data['ioe']['port']
+BAT_SERVER_IP = _ioe.get("host")
+BAT_SERVER_PORT = _ioe.get("port")
 SEND_TIMEOUT = 10.0
 
-REPLY_BASE = "http://121.242.232.211:5008"
+REPLY_BASE = f"http://{_ioe.get('reply_host')}:{_ioe.get('reply_port')}"
 
 MAX_RETRIES = 5
 RETRY_DELAY = 2
@@ -32,8 +38,8 @@ REPLY_URL = {
     for n in ("1", "2", "3", "4", "5")
 }
 
-CONV_SERVER_IP = data['ioe']['afehost']
-CONV_SERVER_PORT = data['ioe']['afeport']
+CONV_SERVER_IP = _ioe.get("afehost")
+CONV_SERVER_PORT = _ioe.get("afeport")
 CONV_RECV_TIMEOUT = 5.0
 CONV_MAX_AMPS = 400
 
@@ -203,7 +209,7 @@ def _send_battery(command: bytes, display: str):
 
 def send_command_batch(action: str, strings: list, max_retries: int = MAX_RETRIES):
     """Send a battery command to all `strings`, wait VERIFY_WAIT_SEC (3s),
-    then verify each string against the reply API (121.242.232.211:5008).
+    then verify each string against the configured reply API.
     Strings that fail are re-sent and re-checked, up to `max_retries` total
     attempts, waiting RETRY_DELAY (2s) between cycles.
 

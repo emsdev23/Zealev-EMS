@@ -3,6 +3,17 @@ import socket
 from pymodbus.client.tcp import ModbusTcpClient
 import time
 import requests
+import os
+import sys
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+from config_loader import load_config
+
+_cfg = load_config()
+_ioe = _cfg.get("ioe", {})
+_server = _cfg.get("servers", {}).get("ioeControl", {})
 
 app = Flask(__name__)
 
@@ -88,21 +99,22 @@ mainOFF_mapping = {
     '5': mainOFFs5,
 }
 
-host = '121.242.232.211'
+host = _ioe.get("reply_host")
+reply_port = _ioe.get("reply_port")
 
 str_reply = {
-    '1':f'http://{host}:5008/ioest1reply',
-    '2':f'http://{host}:5008/ioest2reply',
-    '3':f'http://{host}:5008/ioest3reply',
-    '4':f'http://{host}:5008/ioest4reply',
-    '5':f'http://{host}:5008/ioest5reply'
+    '1':f'http://{host}:{reply_port}/ioest1reply',
+    '2':f'http://{host}:{reply_port}/ioest2reply',
+    '3':f'http://{host}:{reply_port}/ioest3reply',
+    '4':f'http://{host}:{reply_port}/ioest4reply',
+    '5':f'http://{host}:{reply_port}/ioest5reply'
 }
 
-bat_server_ip = "10.9.244.8"  # Replace with your server's IP address
-bat_server_port = 502
+bat_server_ip = _ioe.get("bat_host")
+bat_server_port = _ioe.get("bat_port")
 
-conv_server_ip = "10.9.242.6"  # Replace with your server's IP address
-conv_server_port = 502 
+conv_server_ip = _ioe.get("afehost")
+conv_server_port = _ioe.get("afeport")
 
 
 
@@ -136,7 +148,7 @@ def ioe1str():
             conv_client_socket.send(cur_mode)
             print("Current SET")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1532)
             current = read.registers[0]
@@ -161,7 +173,7 @@ def ioe1str():
             conv_client_socket.send(netCloseON)
             print("Net Close ON")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1603)
             convNetclose = read.registers[0]
@@ -184,7 +196,7 @@ def ioe1str():
             conv_client_socket.send(netSyncON)
             print("Net sync on")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1601)
             convNetsync = read.registers[0]
@@ -207,7 +219,7 @@ def ioe1str():
             conv_client_socket.send(startConv)
             print("Convertor Start sent")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1159)
             convStrt = (read.registers[0])
@@ -319,7 +331,7 @@ def ioe2str():
             conv_client_socket.send(cur_mode)
             print("Current SET")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1532)
             current = read.registers[0]
@@ -344,7 +356,7 @@ def ioe2str():
             conv_client_socket.send(netCloseON)
             print("Net Close ON")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1603)
             convNetclose = read.registers[0]
@@ -367,7 +379,7 @@ def ioe2str():
             conv_client_socket.send(netSyncON)
             print("Net sync on")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1601)
             convNetsync = read.registers[0]
@@ -390,7 +402,7 @@ def ioe2str():
             conv_client_socket.send(startConv)
             print("Convertor Start sent")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1159)
             convStrt = (read.registers[0])
@@ -515,7 +527,7 @@ def ioe3str():
             conv_client_socket.send(cur_mode)
             print("Current SET")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1532)
             current = read.registers[0]
@@ -540,7 +552,7 @@ def ioe3str():
             conv_client_socket.send(netCloseON)
             print("Net Close ON")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1603)
             convNetclose = read.registers[0]
@@ -563,7 +575,7 @@ def ioe3str():
             conv_client_socket.send(netSyncON)
             print("Net sync on")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1601)
             convNetsync = read.registers[0]
@@ -586,7 +598,7 @@ def ioe3str():
             conv_client_socket.send(startConv)
             print("Convertor Start sent")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1159)
             convStrt = (read.registers[0])
@@ -739,7 +751,7 @@ def ioe4str():
             conv_client_socket.send(cur_mode)
             print("Current SET")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1532)
             current = read.registers[0]
@@ -764,7 +776,7 @@ def ioe4str():
             conv_client_socket.send(netCloseON)
             print("Net Close ON")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1603)
             convNetclose = read.registers[0]
@@ -787,7 +799,7 @@ def ioe4str():
             conv_client_socket.send(netSyncON)
             print("Net sync on")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1601)
             convNetsync = read.registers[0]
@@ -810,7 +822,7 @@ def ioe4str():
             conv_client_socket.send(startConv)
             print("Convertor Start sent")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1159)
             convStrt = (read.registers[0])
@@ -973,7 +985,7 @@ def ioe5str():
             conv_client_socket.send(cur_mode)
             print("Current SET")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1532)
             current = read.registers[0]
@@ -998,7 +1010,7 @@ def ioe5str():
             conv_client_socket.send(netCloseON)
             print("Net Close ON")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1603)
             convNetclose = read.registers[0]
@@ -1021,7 +1033,7 @@ def ioe5str():
             conv_client_socket.send(netSyncON)
             print("Net sync on")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1601)
             convNetsync = read.registers[0]
@@ -1044,7 +1056,7 @@ def ioe5str():
             conv_client_socket.send(startConv)
             print("Convertor Start sent")
             time.sleep(1)
-            client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+            client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
             client_conv.connect()
             read=client_conv.read_holding_registers(address = 1159)
             convStrt = (read.registers[0])
@@ -1216,7 +1228,7 @@ def ioeOff():
         conv_client_socket.send(stopConv)
         print("Convertor Stoped")
         time.sleep(1)
-        client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+        client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
         client_conv.connect()
         read=client_conv.read_holding_registers(address = 1159)
         StopVal = read.registers[0]
@@ -1242,7 +1254,7 @@ def ioeOff():
         conv_client_socket.send(netCloseOFF)
         print("Net Close OFF")
         time.sleep(1)
-        client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+        client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
         client_conv.connect()
         read=client_conv.read_holding_registers(address = 1603)
         netsyncval = read.registers[0]
@@ -1265,7 +1277,7 @@ def ioeOff():
         conv_client_socket.send(netSyncOFF)
         print("Net sync off")
         time.sleep(1)
-        client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+        client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
         client_conv.connect()
         read=client_conv.read_holding_registers(address = 1601)
         netsyncval = read.registers[0]
@@ -1290,7 +1302,7 @@ def ioeOff():
         conv_client_socket.send(cur_mode)
         print("Current SET to 0")
         time.sleep(1)
-        client_conv = ModbusTcpClient("10.9.242.6", port=502, timeout=3)
+        client_conv = ModbusTcpClient(conv_server_ip, port=conv_server_port, timeout=3)
         client_conv.connect()
         read=client_conv.read_holding_registers(address = 1532)
         current = read.registers[0]
@@ -1309,4 +1321,4 @@ def ioeOff():
     return response
 
 if __name__ == '__main__':
-    app.run(host="localhost",port=8009)
+    app.run(host=_server.get("host"), port=_server.get("port"))

@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+
+# Local secrets - copy config/settings.example.json to config/settings.json
+config/settings.json

@@ -136,30 +136,20 @@ from datetime import datetime
 import mysql.connector
 
 # --------------------------------------------------------------------------
-# Configuration (env-overridable; avoid hardcoding secrets in source control)
+# Configuration loaded from config/settings.json (env vars still override)
 # --------------------------------------------------------------------------
-CREDS_FILE = os.getenv("BMS_CREDS_FILE", "/home/tenet/ems/Creds/db_creds.json")
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+from config_loader import load_config
 
-_creds = {}
-if os.path.exists(CREDS_FILE):
-    try:
-        with open(CREDS_FILE, "r") as f:
-            _creds = json.load(f)
-    except Exception:
-        _creds = {}
+_cfg = load_config()
+_ioe_creds = _cfg.get("ioe", {})
 
-_ioe_creds = _creds.get("ioe", {})
+SERVER_IP = _ioe_creds.get("host")
+SERVER_PORT = _ioe_creds.get("port")
 
-SERVER_IP = os.getenv("BMS_SERVER_IP", _ioe_creds.get("host", "10.3.6.15"))
-SERVER_PORT = int(os.getenv("BMS_SERVER_PORT", _ioe_creds.get("port", 502)))
-
-DB_CONFIG = {
-    "host": os.getenv("EMS_DB_HOST", "121.242.232.211"),
-    "user": os.getenv("EMS_DB_USER", "emsroot"),
-    "password": os.getenv("EMS_DB_PASSWORD", "22@teneT"),
-    "database": os.getenv("EMS_DB_NAME", "EMS"),
-    "port": int(os.getenv("EMS_DB_PORT", "3306")),
-}
+DB_CONFIG = dict(_cfg.get("emsDB", {}))
 
 INSERT_INTERVAL_SEC = 15
 MINMAX_INSERT_INTERVAL_SEC = 60  # matches the original script's throttle

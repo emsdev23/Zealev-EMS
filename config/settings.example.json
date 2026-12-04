@@ -1,0 +1,71 @@
+{
+    "emsDB": {
+        "host": "EMS_DB_HOST",
+        "port": 3306,
+        "user": "EMS_DB_USER",
+        "password": "EMS_DB_PASSWORD",
+        "database": "EMS"
+    },
+    "awsDB": {
+        "host": "AWS_DB_HOST",
+        "port": 3306,
+        "user": "AWS_DB_USER",
+        "password": "AWS_DB_PASSWORD",
+        "database": "EMS"
+    },
+    "zealevDB": {
+        "host": "ZEALEV_DB_HOST",
+        "port": 3306,
+        "user": "ZEALEV_DB_USER",
+        "password": "ZEALEV_DB_PASSWORD",
+        "database": "zealev"
+    },
+    "bmsDB": {
+        "host": "BMS_DB_HOST",
+        "port": 3306,
+        "user": "BMS_DB_USER",
+        "password": "BMS_DB_PASSWORD",
+        "database": "EMS"
+    },
+    "ioe": {
+        "host": "BMS_SERVER_IP",
+        "port": 20001,
+        "bat_host": "BAT_SERVER_IP",
+        "bat_port": 502,
+        "afehost": "CONV_SERVER_IP",
+        "afeport": 502,
+        "reply_host": "REPLY_HOST",
+        "reply_port": 5008,
+        "control_host": "CONTROL_HOST",
+        "control_port": 8009
+    },
+    "servers": {
+        "ioeControl": {
+            "host": "localhost",
+            "port": 8009
+        },
+        "zealevApiFE": {
+            "host": "0.0.0.0",
+            "port": 5003
+        },
+        "ioeTestUI": {
+            "host": "0.0.0.0",
+            "port": 5007
+        }
+    },
+    "auth": {
+        "username": "CHANGE_ME",
+        "password": "CHANGE_ME"
+    },
+    "logging": {
+        "file": "afe100kW.log",
+        "level": "DEBUG"
+    },
+    "retry": {
+        "count": 5,
+        "delay": 0.2
+    },
+    "loop": {
+        "sleep": 15
+    }
+}

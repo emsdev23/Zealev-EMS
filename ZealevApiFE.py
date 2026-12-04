@@ -4,7 +4,14 @@ import mysql.connector
 from fastapi.responses import JSONResponse
 import math
 import json
+import os
+import sys
 from datetime import datetime
+
+_ROOT = os.path.dirname(os.path.abspath(__file__))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+from config_loader import load_config
 
 app = FastAPI()
 
@@ -20,10 +27,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-file_path = "/home/tenet/ems/py_script/db_creds.json"
-
-with open(file_path, 'r') as file:
-    data = json.load(file)
+data = load_config()
 
 def get_emsdb():
     db = mysql.connector.connect(
@@ -223,4 +227,5 @@ def peak_demand_date(db: mysql.connector.connect = Depends(get_emsdb)):
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=5003)
+    _server = data.get("servers", {}).get("zealevApiFE", {})
+    uvicorn.run(app, host=_server.get("host"), port=_server.get("port"))

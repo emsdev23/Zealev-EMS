@@ -8,6 +8,17 @@ import smtplib
 from pymodbus.client.tcp import ModbusTcpClient
 import socket
 import logging
+import os
+import sys
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+from config_loader import load_config
+
+_cfg = load_config()
+_ioe = _cfg.get("ioe", {})
+_ems_db = _cfg.get("emsDB", {})
 
 logging.basicConfig(
     filename='afeAutomation.log',  # Specify the log file name
@@ -17,22 +28,24 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-host = '121.242.232.211'
+host = _ioe.get("control_host")
+control_port = _ioe.get("control_port")
+reply_port = _ioe.get("reply_port")
 
 API_mapping = {
-    '1': f'http://{host}:8009/ioesinglestr',
-    '2': f'http://{host}:8009/ioedoublestr',
-    '3': f'http://{host}:8009/ioetriplestr',
-    '4': f'http://{host}:8009/ioefourstr',
-    '5': f'http://{host}:8009/ioefivestr',
+    '1': f'http://{host}:{control_port}/ioesinglestr',
+    '2': f'http://{host}:{control_port}/ioedoublestr',
+    '3': f'http://{host}:{control_port}/ioetriplestr',
+    '4': f'http://{host}:{control_port}/ioefourstr',
+    '5': f'http://{host}:{control_port}/ioefivestr',
 }
 
 str_reply = {
-    '1':f'http://{host}:5008/ioest1reply',
-    '2':f'http://{host}:5008/ioest2reply',
-    '3':f'http://{host}:5008/ioest3reply',
-    '4':f'http://{host}:5008/ioest4reply',
-    '5':f'http://{host}:5008/ioest5reply'
+    '1':f'http://{host}:{reply_port}/ioest1reply',
+    '2':f'http://{host}:{reply_port}/ioest2reply',
+    '3':f'http://{host}:{reply_port}/ioest3reply',
+    '4':f'http://{host}:{reply_port}/ioest4reply',
+    '5':f'http://{host}:{reply_port}/ioest5reply'
 }
 
 while True:
@@ -50,11 +63,11 @@ while True:
         PreLi = []
         try:
             emsdb = mysql.connector.connect(
-                    host="121.242.232.211",
-                    user="emsroot",
-                    password="22@teneT",
-                    database='EMS',
-                    port=3306
+                    host=_ems_db.get("host"),
+                    user=_ems_db.get("user"),
+                    password=_ems_db.get("password"),
+                    database=_ems_db.get("database"),
+                    port=_ems_db.get("port")
                 )
             
             emscur = emsdb.cursor()
@@ -285,7 +298,7 @@ while True:
                     resJson = ONurl.json()
 
                 if 'FAULT' in MainLi or 'FAULT' in PreLi:
-                    ApiUrl = f"http://{host}:8009/ioeprocessoff"    
+                    ApiUrl = f"http://{host}:{control_port}/ioeprocessoff"    
                     OFFurl = requests.get(ApiUrl)
                     resJson = OFFurl.json()
 
@@ -297,7 +310,7 @@ while True:
                 if ("CHG" in dchgLi) and ("ON" in MainLi) and avgVolt > 680:
                     print(dchgLi,MainLi)
 
-                    ApiUrl = f"http://{host}:8009/ioeprocessoff"    
+                    ApiUrl = f"http://{host}:{control_port}/ioeprocessoff"    
                     OFFurl = requests.get(ApiUrl)
                     resJson = OFFurl.json()
 
@@ -433,7 +446,7 @@ while True:
 
                     crate = '0.1'
 
-                    ApiUrl = f'http://{host}:8009/convertoron'+f'?strings={strings}&crate={crate}'
+                    ApiUrl = f'http://{host}:{control_port}/convertoron'+f'?strings={strings}&crate={crate}'
                     print(ApiUrl)
 
                     ONurl = requests.get(ApiUrl)
@@ -443,7 +456,7 @@ while True:
                 if ("IDLE" in dchgLi) and ("ON" in MainLi) and avgVolt < 678:
                     print(dchgLi,MainLi)
                     
-                    ApiUrl = f"http://{host}:8009/ioeprocessoff"    
+                    ApiUrl = f"http://{host}:{control_port}/ioeprocessoff"    
                     OFFurl = requests.get(ApiUrl)
                     resJson = OFFurl.json()
 
@@ -458,11 +471,11 @@ while True:
         PreLi = []
         try:
             emsdb = mysql.connector.connect(
-                    host="121.242.232.211",
-                    user="emsroot",
-                    password="22@teneT",
-                    database='EMS',
-                    port=3306
+                    host=_ems_db.get("host"),
+                    user=_ems_db.get("user"),
+                    password=_ems_db.get("password"),
+                    database=_ems_db.get("database"),
+                    port=_ems_db.get("port")
                 )
             
             emscur = emsdb.cursor()
@@ -622,7 +635,7 @@ while True:
             logger.info(f"{curtime} | {chgLi} | {MainLi}")
 
             if 'FAULT' in MainLi or 'FAULT' in PreLi:
-                    ApiUrl = f"http://{host}:8009/ioeprocessoff"    
+                    ApiUrl = f"http://{host}:{control_port}/ioeprocessoff"    
                     OFFurl = requests.get(ApiUrl)
                     resJson = OFFurl.json()
 
@@ -632,7 +645,7 @@ while True:
             
             if len(chgLi) > 0 and len(MainLi) > 0:
                 if ("DCHG" in chgLi) and ("ON" in MainLi) and avgVolt < 770:
-                    ApiUrl = f"http://{host}:8009/ioeprocessoff"    
+                    ApiUrl = f"http://{host}:{control_port}/ioeprocessoff"    
                     OFFurl = requests.get(ApiUrl)
                     resJson = OFFurl.json()
 
@@ -841,7 +854,7 @@ while True:
 
                     crate = '0.1'
 
-                    ApiUrl = f'http://{host}:8009/convertoron'+f'?strings={strings}&crate={crate}'
+                    ApiUrl = f'http://{host}:{control_port}/convertoron'+f'?strings={strings}&crate={crate}'
                     print(ApiUrl)
 
                     ONurl = requests.get(ApiUrl)
@@ -851,7 +864,7 @@ while True:
                 if (x == "IDLE" for x in chgLi) and ("ON" in MainLi) and avgVolt > 770:
                     print(dchgLi,MainLi)
                     
-                    ApiUrl = f"http://{host}:8009/ioeprocessoff"    
+                    ApiUrl = f"http://{host}:{control_port}/ioeprocessoff"    
                     OFFurl = requests.get(ApiUrl)
                     resJson = OFFurl.json()
 

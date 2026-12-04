@@ -4,31 +4,41 @@ import logging
 import time
 from datetime import datetime
 import json
+import os
+import sys
 from typing import Optional, Tuple, Dict, Any
 
-# Configuration could be moved to a separate config file
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+from config_loader import load_config
+
+_cfg = load_config()
+_ioe = _cfg.get("ioe", {})
+_zealev_db = _cfg.get("zealevDB", {})
+
 CONFIG = {
     "device": {
-        "ip": "10.3.3.70",
-        "port": 20001
+        "ip": _ioe.get("host"),
+        "port": _ioe.get("port")
     },
     "database": {
-        "host": "121.242.232.211",
-        "user": "emsroot",
-        "password": "22@teneT",
-        "database": "zealev",
-        "port": 3306
+        "host": _zealev_db.get("host"),
+        "user": _zealev_db.get("user"),
+        "password": _zealev_db.get("password"),
+        "database": _zealev_db.get("database"),
+        "port": _zealev_db.get("port")
     },
     "logging": {
-        "file": "afe100kW.log",
-        "level": logging.DEBUG
+        "file": _cfg.get("logging", {}).get("file"),
+        "level": _cfg.get("logging", {}).get("level")
     },
     "retry": {
-        "count": 5,
-        "delay": 0.2
+        "count": _cfg.get("retry", {}).get("count"),
+        "delay": _cfg.get("retry", {}).get("delay")
     },
     "loop": {
-        "sleep": 15
+        "sleep": _cfg.get("loop", {}).get("sleep")
     }
 }
 

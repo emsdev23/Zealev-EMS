@@ -1,7 +1,17 @@
 import os
+import sys
 from datetime import datetime
 from functools import wraps
 from flask import Flask, jsonify, request, render_template, session, redirect, url_for, send_file, abort
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+from config_loader import load_config
+
+_cfg = load_config()
+_auth = _cfg.get("auth", {})
+_server = _cfg.get("servers", {}).get("ioeTestUI", {})
 from bms_controller import (
     COMMANDS,
     ACTIONS,
@@ -24,8 +34,8 @@ from bms_controller import (
 app = Flask(__name__)
 app.secret_key = os.urandom(24)
 
-AUTH_USER = "IoeBattery"
-AUTH_PASS = "IoeBattery@2026"
+AUTH_USER = _auth.get("username")
+AUTH_PASS = _auth.get("password")
 
 # Directory that holds AFE converter *.log files.
 # Requested path was /home/tenet/ems/py_scripts/afeConvertor (does not exist
@@ -248,4 +258,4 @@ def api_logs_download():
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5007, threaded=True)
+    app.run(host=_server.get("host"), port=_server.get("port"), threaded=True)

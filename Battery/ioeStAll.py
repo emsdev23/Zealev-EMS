@@ -34,6 +34,7 @@ Architecture:
 """
 
 import os
+import sys
 import time
 import socket
 import logging
@@ -42,18 +43,27 @@ from datetime import datetime
 
 import mysql.connector
 
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+from config_loader import load_config
+
 # --------------------------------------------------------------------------
-# Configuration (env-overridable; avoid hardcoding secrets in source control)
+# Configuration loaded from config/settings.json (env vars still override)
 # --------------------------------------------------------------------------
-SERVER_IP = os.getenv("BMS_SERVER_IP", "")
-SERVER_PORT = int(os.getenv("BMS_SERVER_PORT", ""))
+_cfg = load_config()
+_ioe = _cfg.get("ioe", {})
+_ems_db = _cfg.get("emsDB", {})
+
+SERVER_IP = _ioe.get("host")
+SERVER_PORT = _ioe.get("port")
 
 DB_CONFIG = {
-    "host": os.getenv("EMS_DB_HOST", ""),
-    "user": os.getenv("EMS_DB_USER", ""),
-    "password": os.getenv("EMS_DB_PASSWORD",""),
-    "database": os.getenv("EMS_DB_NAME", ""),
-    "port": int(os.getenv("EMS_DB_PORT", "")),
+    "host": _ems_db.get("host"),
+    "user": _ems_db.get("user"),
+    "password": _ems_db.get("password"),
+    "database": _ems_db.get("database"),
+    "port": _ems_db.get("port"),
 }
 
 INSERT_INTERVAL_SEC = 15

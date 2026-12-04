@@ -1,13 +1,22 @@
 import mysql.connector
 import time
+import os
+import sys
 from collections import defaultdict
 
+_ROOT = os.path.dirname(os.path.abspath(__file__))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+from config_loader import load_config
+
+_ems_db = load_config().get("emsDB", {})
+
 emsdb = mysql.connector.connect(
-    host="121.242.232.211",
-    user="emsroot",
-    password="22@teneT",
-    database="EMS",
-    port=3306
+    host=_ems_db.get("host"),
+    user=_ems_db.get("user"),
+    password=_ems_db.get("password"),
+    database=_ems_db.get("database"),
+    port=_ems_db.get("port")
 )
 
 
