@@ -6,7 +6,7 @@ Every function returns plain JSON-serialisable Python structures.
 
 import os
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -193,7 +193,18 @@ def convertor_status():
     return merged
 
 
-def hourly_data():
+def parse_day(day=None):
+    """Return an ISO date string for the requested day (default: today)."""
+    if day is None or str(day).strip() == "":
+        return date.today().isoformat()
+    return datetime.strptime(str(day).strip(), "%Y-%m-%d").date().isoformat()
+
+
+def hourly_data(day=None):
+    day_iso = parse_day(day)
+    day_start = datetime.strptime(day_iso, "%Y-%m-%d").date()
+    day_end = day_start + timedelta(days=1)
+
     conn = _connect("emsDB")
     cursor = conn.cursor()
     try:
@@ -208,9 +219,10 @@ def hourly_data():
                    st1Availableenergy, st2Availableenergy, st3Availableenergy,
                    st4Availableenergy, st5Availableenergy
             FROM IOEbatteryHourly
-            WHERE polledTime >= CURDATE()
+            WHERE polledTime >= %s AND polledTime < %s
             ORDER BY polledTime
-            """
+            """,
+            (day_start, day_end),
         )
         rows = cursor.fetchall()
     finally:

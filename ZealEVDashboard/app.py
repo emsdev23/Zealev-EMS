@@ -12,7 +12,7 @@ from config_loader import load_config
 _cfg = load_config()
 _auth = _cfg.get("auth", {})
 _server = _cfg.get("servers", {}).get("zealEVDashboard") or _cfg.get("servers", {}).get("ioeTestUI", {})
-from dashboard_data import battery_history, convertor_status, hourly_data
+from dashboard_data import battery_history, convertor_status, hourly_data, parse_day
 from bms_controller import (
     COMMANDS,
     ACTIONS,
@@ -86,13 +86,19 @@ def logout():
 @app.route("/")
 @login_required
 def index():
-    return render_template("index.html")
+    return render_template("dashboard.html")
 
 
 @app.route("/dashboard")
 @login_required
 def dashboard():
-    return render_template("dashboard.html")
+    return redirect(url_for("index"))
+
+
+@app.route("/control")
+@login_required
+def control():
+    return render_template("index.html")
 
 
 @app.route("/logs")
@@ -138,8 +144,14 @@ def api_dashboard_convertor():
 @app.route("/api/dashboard/hourly", methods=["GET"])
 @login_required
 def api_dashboard_hourly():
+    day = request.args.get("date")
     try:
-        return jsonify({"success": True, "rows": hourly_data()})
+        day_iso = parse_day(day)
+    except ValueError:
+        return jsonify({"success": False, "message": "Invalid date (expected YYYY-MM-DD)"}), 400
+
+    try:
+        return jsonify({"success": True, "date": day_iso, "rows": hourly_data(day_iso)})
     except Exception:
         app.logger.exception("hourly query failed")
         return jsonify({"success": False, "message": "Database error"}), 500

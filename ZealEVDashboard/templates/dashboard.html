@@ -11,7 +11,7 @@
         <h1>Battery &amp; Convertor Dashboard</h1>
         <div class="header-right">
             <div id="dash-status" class="conn-status unknown">Loading...</div>
-            <a class="btn btn-nav" href="{{ url_for('index') }}">Control</a>
+            <a class="btn btn-nav" href="{{ url_for('control') }}">Control</a>
             <a class="btn btn-nav" href="{{ url_for('logs') }}">Logs</a>
             <a class="btn btn-logout" href="/logout">Logout</a>
         </div>
@@ -80,23 +80,20 @@
         <section class="panel">
             <div class="panel-section">
                 <div class="panel-label">
-                    <h2>Hourly Battery <span class="muted">(today)</span></h2>
-                    <span id="hourly-status" class="status-line">Loading...</span>
+                    <h2>Hourly Battery</h2>
+                    <div class="chart-controls">
+                        <label for="hourly-date">Date</label>
+                        <input type="date" id="hourly-date">
+                        <span id="hourly-status" class="status-line">Loading...</span>
+                    </div>
                 </div>
-                <div class="table-wrap">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Time</th>
-                                <th>Chg (kWh)</th>
-                                <th>Dchg (kWh)</th>
-                                <th>Pack SOC</th>
-                                <th>Available Energy</th>
-                                <th>Idle</th>
-                            </tr>
-                        </thead>
-                        <tbody id="hourly-body"></tbody>
-                    </table>
+                <div id="hourly-chart" class="chart-wrap">
+                    <div class="status-line">Loading chart...</div>
+                </div>
+                <div class="chart-legend">
+                    <span class="legend-item"><i class="legend-swatch swatch-chg"></i>Charge (kWh)</span>
+                    <span class="legend-item"><i class="legend-swatch swatch-dchg"></i>Discharge (kWh)</span>
+                    <span class="legend-item"><i class="legend-swatch swatch-soc"></i>Pack SOC (%)</span>
                 </div>
             </div>
         </section>

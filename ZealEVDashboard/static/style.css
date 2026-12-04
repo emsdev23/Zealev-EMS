@@ -728,3 +728,133 @@ main > .panel {
         gap: 10px;
     }
 }
+
+.chart-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.chart-controls label {
+    color: #94a3b8;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.chart-controls input[type="date"] {
+    background: #0f172a;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 0.85rem;
+    color-scheme: dark;
+}
+
+.chart-wrap {
+    width: 100%;
+    min-height: 320px;
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hourly-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+.chart-axis {
+    stroke: #475569;
+    stroke-width: 1;
+}
+
+.chart-grid {
+    stroke: #1e293b;
+    stroke-width: 1;
+}
+
+.chart-axis-label {
+    fill: #94a3b8;
+    font-size: 11px;
+}
+
+.chart-axis-title {
+    fill: #94a3b8;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.chart-line {
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.chart-dot {
+    stroke: #0b1220;
+    stroke-width: 1;
+}
+
+.series-chg,
+.swatch-chg {
+    stroke: #22c55e;
+    fill: #22c55e;
+}
+
+.series-dchg,
+.swatch-dchg {
+    stroke: #f87171;
+    fill: #f87171;
+}
+
+.series-soc,
+.swatch-soc {
+    stroke: #38bdf8;
+    fill: #38bdf8;
+}
+
+.chart-line.series-chg,
+.chart-line.series-dchg,
+.chart-line.series-soc {
+    fill: none;
+}
+
+.chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-top: 10px;
+    color: #94a3b8;
+    font-size: 0.8rem;
+}
+
+.legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.legend-swatch {
+    width: 14px;
+    height: 4px;
+    border-radius: 2px;
+    display: inline-block;
+}
+
+.swatch-chg {
+    background: #22c55e;
+}
+
+.swatch-dchg {
+    background: #f87171;
+}
+
+.swatch-soc {
+    background: #38bdf8;
+}
