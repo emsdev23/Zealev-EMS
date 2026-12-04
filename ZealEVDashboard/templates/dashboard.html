@@ -33,6 +33,7 @@
                         <div class="stat-row"><span>Main</span><b class="live-main">-</b></div>
                         <div class="stat-row"><span>Voltage</span><b class="live-volt">-</b></div>
                         <div class="stat-row"><span>Current</span><b class="live-current">-</b></div>
+                        <div class="stat-row"><span>Updated</span><b class="live-updated">-</b></div>
                     </div>
                     {% endfor %}
                 </div>
@@ -45,7 +46,29 @@
                     <h2>Convertor</h2>
                     <span id="convertor-status" class="status-line">Loading...</span>
                 </div>
+                <div id="convertor-warning" class="stale-warning" hidden></div>
                 <div id="convertor-cards" class="stat-grid"></div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-section">
+                <div class="panel-label">
+                    <h2>Hourly Battery</h2>
+                    <div class="chart-controls">
+                        <label for="hourly-date">Date</label>
+                        <input type="date" id="hourly-date">
+                        <span id="hourly-status" class="status-line">Loading...</span>
+                    </div>
+                </div>
+                <div id="hourly-chart" class="chart-wrap">
+                    <div class="status-line">Loading chart...</div>
+                </div>
+                <div class="chart-legend">
+                    <span class="legend-item"><i class="legend-swatch swatch-chg"></i>Charge (kWh)</span>
+                    <span class="legend-item"><i class="legend-swatch swatch-dchg"></i>Discharge (kWh)</span>
+                    <span class="legend-item"><i class="legend-swatch swatch-soc"></i>Pack SOC (%)</span>
+                </div>
             </div>
         </section>
 
@@ -73,27 +96,6 @@
                         </thead>
                         <tbody id="history-body"></tbody>
                     </table>
-                </div>
-            </div>
-        </section>
-
-        <section class="panel">
-            <div class="panel-section">
-                <div class="panel-label">
-                    <h2>Hourly Battery</h2>
-                    <div class="chart-controls">
-                        <label for="hourly-date">Date</label>
-                        <input type="date" id="hourly-date">
-                        <span id="hourly-status" class="status-line">Loading...</span>
-                    </div>
-                </div>
-                <div id="hourly-chart" class="chart-wrap">
-                    <div class="status-line">Loading chart...</div>
-                </div>
-                <div class="chart-legend">
-                    <span class="legend-item"><i class="legend-swatch swatch-chg"></i>Charge (kWh)</span>
-                    <span class="legend-item"><i class="legend-swatch swatch-dchg"></i>Discharge (kWh)</span>
-                    <span class="legend-item"><i class="legend-swatch swatch-soc"></i>Pack SOC (%)</span>
                 </div>
             </div>
         </section>

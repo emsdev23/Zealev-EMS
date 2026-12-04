@@ -1,5 +1,9 @@
 const LIVE_INTERVAL = 10000;
 const SLOW_INTERVAL = 60000;
+const STALE_AFTER_SECONDS = 15 * 60;
+let liveInFlight = false;
+let convertorInFlight = false;
+let historyInFlight = false;
 
 function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -13,6 +17,11 @@ function fmt(value, digits = 2) {
     const num = Number(value);
     if (Number.isNaN(num)) return String(value);
     return num.toFixed(digits);
+}
+
+function formatTimestamp(value) {
+    if (!value) return "-";
+    return String(value).replace("T", " ").slice(0, 19);
 }
 
 function stateText(value) {
@@ -43,24 +52,37 @@ async function fetchJson(url) {
 }
 
 function renderBatteryLive(payload) {
-    const connected = payload.connected;
+    const strings = payload.strings || {};
+    const values = Object.values(strings);
+    const freshCount = values.filter((item) => item.fresh).length;
+    const connected = payload.connected ?? freshCount > 0;
+    const partial = freshCount > 0 && freshCount < values.length;
+
     const status = document.getElementById("dash-status");
     if (status) {
-        status.textContent = connected ? "Battery Connected" : "Battery Disconnected";
+        status.textContent = connected ? (partial ? "Battery Partial" : "Battery Connected") : "Battery Stale";
         status.className = `conn-status ${connected ? "connected" : "disconnected"}`;
     }
-    setStatus("battery-live-status", connected ? "Live" : "No live data", !connected);
+    setStatus(
+        "battery-live-status",
+        connected ? (partial ? `Live (${freshCount}/${values.length} fresh)` : "Live") : "STALE",
+        !connected
+    );
 
-    const strings = payload.strings || {};
     document.querySelectorAll("#battery-cards .stat-card").forEach((card) => {
         const key = card.dataset.string;
         const data = strings[key] || {};
-        card.classList.toggle("stale", !data.fresh);
-        card.querySelector(".live-state").textContent = data.fresh ? (data.batterySts || "-") : "STALE";
-        card.querySelector(".live-pre").textContent = stateText(data.preConSts);
-        card.querySelector(".live-main").textContent = stateText(data.mainConsSts);
-        card.querySelector(".live-volt").textContent = data.fresh ? `${fmt(data.batteryVolt)} V` : "-";
-        card.querySelector(".live-current").textContent = data.fresh ? `${fmt(data.batteryCurent)} A` : "-";
+        const fresh = data.fresh === true;
+        card.classList.toggle("stale", !fresh);
+        card.querySelector(".live-state").textContent = fresh ? (data.batterySts || "-") : "STALE";
+        card.querySelector(".live-pre").textContent = fresh ? stateText(data.preConSts) : "-";
+        card.querySelector(".live-main").textContent = fresh ? stateText(data.mainConsSts) : "-";
+        card.querySelector(".live-volt").textContent = fresh ? `${fmt(data.batteryVolt)} V` : "-";
+        card.querySelector(".live-current").textContent = fresh ? `${fmt(data.batteryCurent)} A` : "-";
+        const updated = card.querySelector(".live-updated");
+        if (updated) {
+            updated.textContent = data.recordTimestamp ? formatTimestamp(data.recordTimestamp) : "-";
+        }
     });
 }
 
@@ -108,9 +130,20 @@ function renderConvertor(payload) {
     const container = document.getElementById("convertor-cards");
     container.replaceChildren();
     const data = payload.data || {};
+    const isStale = data.stale === true || Number(data.ageSeconds) > STALE_AFTER_SECONDS;
+    const lastUpdate = data.lastUpdated ? formatTimestamp(data.lastUpdated) : "unknown";
+
+    const warning = document.getElementById("convertor-warning");
+    if (warning) {
+        warning.hidden = !isStale;
+        warning.textContent = isStale
+            ? `No converter data in the last 15 minutes; showing last update ${lastUpdate}`
+            : "";
+    }
+
     if (!Object.keys(data).length) {
         container.appendChild(el("div", "status-line", "No convertor data available"));
-        setStatus("convertor-status", "No data");
+        setStatus("convertor-status", "No data", true);
         return;
     }
 
@@ -131,9 +164,14 @@ function renderConvertor(payload) {
         ["Phase A Current", fmt(data["afeconvertoriacurrent/1000"]), "A"],
         ["Phase B Current", fmt(data["afeconvertoribcurrent/1000"]), "A"],
         ["Phase C Current", fmt(data["afeconvertoriccurrent/1000"]), "A"],
+        ["Last Update", lastUpdate, ""],
     ];
-    cards.forEach(([label, value, unit]) => container.appendChild(convertorCard(label, value, unit)));
-    setStatus("convertor-status", "Live");
+    cards.forEach(([label, value, unit]) => {
+        const card = convertorCard(label, value, unit);
+        card.classList.toggle("stale", isStale);
+        container.appendChild(card);
+    });
+    setStatus("convertor-status", isStale ? `STALE · last update ${lastUpdate}` : "Live", isStale);
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -297,11 +335,102 @@ function renderHourlyChart(payload) {
     rightTitle.textContent = "Pack SOC (%)";
     svg.appendChild(rightTitle);
 
+    const crosshair = svgEl("line", {
+        x1: margin.left, y1: margin.top, x2: margin.left, y2: margin.top + plotH,
+        class: "hover-line",
+    });
+    crosshair.setAttribute("visibility", "hidden");
+    svg.appendChild(crosshair);
+
+    const hoverDots = series.map((item) => {
+        const dot = svgEl("circle", { r: 4.5, class: `hover-dot ${item.cls}` });
+        dot.setAttribute("visibility", "hidden");
+        svg.appendChild(dot);
+        return dot;
+    });
+
+    const overlay = svgEl("rect", {
+        x: margin.left, y: margin.top, width: plotW, height: plotH, class: "chart-overlay",
+    });
+    svg.appendChild(overlay);
+
+    const tooltip = el("div", "chart-tooltip");
+    tooltip.hidden = true;
+
+    const hideHover = () => {
+        crosshair.setAttribute("visibility", "hidden");
+        hoverDots.forEach((dot) => dot.setAttribute("visibility", "hidden"));
+        tooltip.hidden = true;
+    };
+
+    const showHover = (event) => {
+        const point = svg.createSVGPoint();
+        point.x = event.clientX;
+        point.y = event.clientY;
+        const local = point.matrixTransform(svg.getScreenCTM().inverse());
+        if (local.x < margin.left || local.x > width - margin.right) {
+            hideHover();
+            return;
+        }
+
+        const ratio = (local.x - margin.left) / plotW;
+        const index = rows.length === 1
+            ? 0
+            : Math.min(rows.length - 1, Math.max(0, Math.round(ratio * (rows.length - 1))));
+        const x = xFor(index);
+
+        crosshair.setAttribute("x1", x);
+        crosshair.setAttribute("x2", x);
+        crosshair.setAttribute("visibility", "visible");
+
+        hoverDots.forEach((dot, seriesIndex) => {
+            const value = series[seriesIndex].values[index];
+            if (value === null || value === undefined || Number.isNaN(value)) {
+                dot.setAttribute("visibility", "hidden");
+                return;
+            }
+            dot.setAttribute("cx", x);
+            dot.setAttribute("cy", series[seriesIndex].yFor(value));
+            dot.setAttribute("visibility", "visible");
+        });
+
+        tooltip.replaceChildren();
+        tooltip.appendChild(el("div", "chart-tooltip-title", labels[index] || ""));
+        [
+            ["Charge", fmt(chg[index], 2), "kWh"],
+            ["Discharge", fmt(dchg[index], 2), "kWh"],
+            ["Pack SOC", fmt(soc[index], 1), "%"],
+        ].forEach(([label, value, unit]) => {
+            const row = el("div", "chart-tooltip-row");
+            row.appendChild(el("span", null, label));
+            row.appendChild(el("b", null, `${value} ${unit}`));
+            tooltip.appendChild(row);
+        });
+
+        tooltip.hidden = false;
+        const rect = container.getBoundingClientRect();
+        let left = event.clientX - rect.left + 14;
+        let top = event.clientY - rect.top + 14;
+        const tooltipWidth = tooltip.offsetWidth;
+        const tooltipHeight = tooltip.offsetHeight;
+        if (left + tooltipWidth > rect.width - 8) left = event.clientX - rect.left - tooltipWidth - 14;
+        if (top + tooltipHeight > rect.height - 8) top = event.clientY - rect.top - tooltipHeight - 14;
+        tooltip.style.left = `${Math.max(8, left)}px`;
+        tooltip.style.top = `${Math.max(8, top)}px`;
+    };
+
+    overlay.addEventListener("pointermove", showHover);
+    overlay.addEventListener("pointerleave", hideHover);
+    overlay.addEventListener("pointercancel", hideHover);
+
     container.appendChild(svg);
+    container.appendChild(tooltip);
     setStatus("hourly-status", `${rows.length} hours`);
 }
 
 async function refreshLive() {
+    if (liveInFlight) return;
+    liveInFlight = true;
     try {
         renderBatteryLive(await fetchJson("/api/dashboard/battery/live"));
     } catch (err) {
@@ -311,22 +440,32 @@ async function refreshLive() {
             status.textContent = "Battery Unavailable";
             status.className = "conn-status disconnected";
         }
+    } finally {
+        liveInFlight = false;
     }
 }
 
 async function refreshConvertor() {
+    if (convertorInFlight) return;
+    convertorInFlight = true;
     try {
         renderConvertor(await fetchJson("/api/dashboard/convertor"));
     } catch (err) {
         setStatus("convertor-status", `Error: ${err.message}`, true);
+    } finally {
+        convertorInFlight = false;
     }
 }
 
 async function refreshHistory() {
+    if (historyInFlight) return;
+    historyInFlight = true;
     try {
         renderHistory(await fetchJson("/api/dashboard/battery/history?limit=50"));
     } catch (err) {
         setStatus("history-status", `Error: ${err.message}`, true);
+    } finally {
+        historyInFlight = false;
     }
 }
 

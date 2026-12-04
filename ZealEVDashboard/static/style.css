@@ -858,3 +858,62 @@ main > .panel {
 .swatch-soc {
     background: #38bdf8;
 }
+
+.stale-warning {
+    color: #f87171;
+    font-size: 0.82rem;
+    margin-top: 8px;
+}
+
+.chart-tooltip {
+    position: absolute;
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid #334155;
+    border-radius: 6px;
+    color: #e2e8f0;
+    font-size: 0.82rem;
+    padding: 8px 12px;
+    pointer-events: none;
+    z-index: 100;
+    max-width: 280px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.chart-tooltip-title {
+    font-weight: 600;
+    margin-bottom: 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #334155;
+}
+
+.chart-tooltip-row {
+    display: flex;
+    justify-content: space-between;
+    margin: 4px 0;
+}
+
+.chart-tooltip-row span {
+    color: #94a3b8;
+}
+
+.chart-tooltip-row b {
+    color: #e2e8f0;
+    font-weight: 600;
+}
+
+.chart-overlay {
+    fill: transparent;
+    cursor: crosshair;
+}
+
+.hover-line {
+    stroke: #64748b;
+    stroke-width: 1.5;
+    stroke-dasharray: 4,4;
+}
+
+.hover-dot {
+    stroke: #0b1220;
+    stroke-width: 2;
+    r: 4.5;
+}

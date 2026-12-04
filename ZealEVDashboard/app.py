@@ -12,7 +12,7 @@ from config_loader import load_config
 _cfg = load_config()
 _auth = _cfg.get("auth", {})
 _server = _cfg.get("servers", {}).get("zealEVDashboard") or _cfg.get("servers", {}).get("ioeTestUI", {})
-from dashboard_data import battery_history, convertor_status, hourly_data, parse_day
+from dashboard_data import battery_history, battery_live, convertor_status, hourly_data, parse_day
 from bms_controller import (
     COMMANDS,
     ACTIONS,
@@ -110,14 +110,11 @@ def logs():
 @app.route("/api/dashboard/battery/live", methods=["GET"])
 @login_required
 def api_dashboard_battery_live():
-    return jsonify(
-        {
-            "connected": battery_verification_healthy(),
-            "host": BAT_SERVER_IP,
-            "port": BAT_SERVER_PORT,
-            "strings": get_all_statuses(),
-        }
-    )
+    try:
+        return jsonify(battery_live())
+    except Exception:
+        app.logger.exception("battery live query failed")
+        return jsonify({"success": False, "message": "Database error"}), 500
 
 
 @app.route("/api/dashboard/battery/history", methods=["GET"])

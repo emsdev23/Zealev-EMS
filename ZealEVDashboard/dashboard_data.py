@@ -17,6 +17,7 @@ from config_loader import load_config
 import mysql.connector
 
 _LATEST_STRINGS = (1, 2, 3, 4, 5)
+STALE_AFTER_SECONDS = 15 * 60
 
 
 def _connect(section):
@@ -107,6 +108,61 @@ def _dc_voltage_column(cursor):
     return "afeconvertordcvoltage"
 
 
+def battery_live():
+    """Latest battery row per string from emsDB, with a 15-minute stale flag."""
+    conn = _connect("emsDB")
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            """
+            SELECT recordId, recordTimestamp, strings, batteryVoltage, batteryCurrent,
+                   batteryStatus, prechargeContactorStatus, mainContactorStatus, packSOC
+            FROM ioeBatteryData
+            WHERE strings IN (1, 2, 3, 4, 5)
+            ORDER BY recordId DESC
+            LIMIT 100
+            """
+        )
+        rows = cursor.fetchall()
+    finally:
+        cursor.close()
+        conn.close()
+
+    # Get max recordId per string
+    max_ids = {}
+    for row in rows:
+        string = str(row["strings"])
+        if string not in max_ids or row["recordId"] > max_ids[string]["recordId"]:
+            max_ids[string] = row
+
+    strings = {}
+    any_fresh = False
+    for string, row in max_ids.items():
+        age = (datetime.now() - row["recordTimestamp"]).total_seconds()
+        fresh = age <= STALE_AFTER_SECONDS
+        any_fresh = any_fresh or fresh
+        strings[string] = {
+            "string": string,
+            "fresh": fresh,
+            "stale": not fresh,
+            "recordTimestamp": _clean(row["recordTimestamp"]),
+            "ageSeconds": int(age),
+            "preConSts": row["prechargeContactorStatus"],
+            "mainConsSts": row["mainContactorStatus"],
+            "batterySts": row["batteryStatus"],
+            "batteryVolt": _clean(row["batteryVoltage"]),
+            "batteryCurent": _clean(row["batteryCurrent"]),
+            "packSOC": _clean(row["packSOC"]),
+        }
+
+    return {
+        "connected": any_fresh,
+        "source": "emsDB",
+        "staleAfterSeconds": STALE_AFTER_SECONDS,
+        "strings": strings,
+    }
+
+
 def battery_history(limit=50):
     try:
         limit = int(limit)
@@ -168,23 +224,34 @@ def convertor_status():
                    afeconvertoriccurrent / 1000 AS `afeconvertoriccurrent/1000`,
                    afeconvertorapparentpower / 1000 AS `afeconvertorapparentpower/1000`,
                    afeconvertoractivepower / 1000 AS `afeconvertoractivepower/1000`,
-                   afeconvertorreactivepower / 1000 AS `afeconvertorreactivepower/1000`
+                   afeconvertorreactivepower / 1000 AS `afeconvertorreactivepower/1000`,
+                   afeconvertorpolledtime AS lastUpdated,
+                   TIMESTAMPDIFF(SECOND, afeconvertorpolledtime, NOW()) AS ageSeconds
             FROM afeconvertor100kw
-            WHERE afeconvertorpolledtime >= CURDATE()
             ORDER BY afeconvertorrecid DESC
             LIMIT 1
             """
         )
-        convertor_row = _clean_row(zealev_cursor.fetchone() or {})
+        raw_row = zealev_cursor.fetchone()
 
-        zealev_cursor.execute(
-            f"""
-            SELECT MAX((`{dc_col}` / 1000) * (afeconvertordccurrent / 1000)) AS maxdcpower
-            FROM afeconvertor100kw
-            WHERE afeconvertorpolledtime >= CURDATE()
-            """
-        )
-        max_row = _clean_row(zealev_cursor.fetchone() or {})
+        if raw_row:
+            polled_at = raw_row.get("lastUpdated")
+            age_seconds = raw_row.get("ageSeconds")
+            convertor_row = _clean_row(raw_row)
+            convertor_row["stale"] = age_seconds is None or age_seconds > STALE_AFTER_SECONDS
+
+            zealev_cursor.execute(
+                f"""
+                SELECT MAX((`{dc_col}` / 1000) * (afeconvertordccurrent / 1000)) AS maxdcpower
+                FROM afeconvertor100kw
+                WHERE DATE(afeconvertorpolledtime) = DATE(%s)
+                """,
+                (polled_at,),
+            )
+            max_row = _clean_row(zealev_cursor.fetchone() or {})
+        else:
+            convertor_row = {"stale": True, "lastUpdated": None, "ageSeconds": None}
+            max_row = {"maxdcpower": None}
     finally:
         zealev_cursor.close()
         zealev_conn.close()
