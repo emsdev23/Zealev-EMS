@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hover Test</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 20px;
+        }
+        .chart-wrap {
+            width: 760px;
+            height: 320px;
+            margin: 20px auto;
+            position: relative;
+            background: #1e293b;
+            border: 1px solid #334155;
+        }
+        .chart-tooltip {
+            position: absolute;
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid #334155;
+            border-radius: 6px;
+            color: #e2e8f0;
+            font-size: 0.82rem;
+            padding: 8px 12px;
+            pointer-events: none;
+            z-index: 100;
+            max-width: 280px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+        .chart-tooltip-title {
+            font-weight: 600;
+            margin-bottom: 6px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid #334155;
+        }
+        .chart-tooltip-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 4px 0;
+        }
+        .chart-tooltip-row span {
+            color: #94a3b8;
+        }
+        .chart-tooltip-row b {
+            color: #e2e8f0;
+            font-weight: 600;
+        }
+        .chart-tooltip-series {
+            display: flex;
+            align-items: center;
+            margin: 6px 0;
+            font-size: 0.78rem;
+            color: #94a3b8;
+        }
+        .series-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+            display: inline-block;
+        }
+        .series-indicator.chg {
+            background: #22c55e;
+        }
+        .series-indicator.dchg {
+            background: #f87171;
+        }
+        .series-indicator.soc {
+            background: #38bdf8;
+        }
+        .chart-tooltip-no-data {
+            color: #64748b;
+            font-style: italic;
+            text-align: center;
+            padding: 8px 0;
+        }
+        .chart-tooltip-raw {
+            font-size: 0.75rem;
+            color: #64748b;
+            border-top: 1px solid #334155;
+            padding-top: 4px;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Hover Test</h1>
+    <div class="chart-wrap">
+        <svg width="760" height="320" viewBox="0 0 760 320">
+            <!-- Sample chart lines -->
+            <path d="M 60 280 L 160 240 L 260 200 L 360 180 L 460 160 L 560 140 L 660 120 L 700 100" 
+                  stroke="#22c55e" stroke-width="2.5" fill="none" class="chart-line chg"/>
+            <path d="M 60 280 L 160 300 L 260 320 L 360 310 L 460 300 L 560 290 L 660 280 L 700 270" 
+                  stroke="#f87171" stroke-width="2.5" fill="none" class="chart-line dchg"/>
+            <path d="M 60 280 L 160 260 L 260 240 L 360 220 L 460 200 L 560 180 L 660 160 L 700 140" 
+                  stroke="#38bdf8" stroke-width="2.5" fill="none" class="chart-line soc"/>
+            <!-- Sample points -->
+            <circle cx="160" cy="240" r="3" class="chart-dot chg"/>
+            <circle cx="260" cy="200" r="3" class="chart-dot chg"/>
+            <circle cx="360" cy="180" r="3" class="chart-dot chg"/>
+            <circle cx="460" cy="160" r="3" class="chart-dot chg"/>
+            <circle cx="560" cy="140" r="3" class="chart-dot chg"/>
+            <circle cx="660" cy="120" r="3" class="chart-dot chg"/>
+            <circle cx="700" cy="100" r="3" class="chart-dot chg"/>
+        </svg>
+        <div class="chart-tooltip" hidden></div>
+    </div>
+
+    <script>
+        // Test hover functionality
+        const svg = document.querySelector('svg');
+        const tooltip = document.querySelector('.chart-tooltip');
+        const container = document.querySelector('.chart-wrap');
+        
+        const STALE_AFTER_SECONDS = 15 * 60;
+        const width = 760;
+        const height = 320;
+        const margin = { top: 24, right: 60, bottom: 42, left: 60 };
+        const plotW = width - margin.left - margin.right;
+        const plotH = height - margin.top - margin.bottom;
+        
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined && text !== null) node.textContent = String(text);
+            return node;
+        }
+        
+        function fmt(value, digits = 2) {
+            if (value === null || value === undefined || value === "") return "-";
+            const num = Number(value);
+            if (Number.isNaN(num)) return String(value);
+            return num.toFixed(digits);
+        }
+        
+        const hideHover = () => {
+            tooltip.hidden = true;
+            document.querySelectorAll('.chart-line').forEach(line => {
+                line.classList.remove('series-highlighted');
+            });
+            document.querySelectorAll('.chart-dot').forEach(dot => {
+                dot.setAttribute('visibility', 'hidden');
+            });
+        };
+        
+        const showHover = (event) => {
+            const point = svg.createSVGPoint();
+            point.x = event.clientX;
+            point.y = event.clientY;
+            const local = point.matrixTransform(svg.getScreenCTM().inverse());
+            
+            if (local.x < margin.left || local.x > width - margin.right) {
+                hideHover();
+                return;
+            }
+            
+            const ratio = (local.x - margin.left) / plotW;
+            const index = Math.min(6, Math.max(0, Math.round(ratio * 6))); // 7 points total
+            const x = margin.left + (index * plotW / 6);
+            
+            // Find which series is closest to the hover point
+            let closestSeries = -1;
+            let minDistance = Infinity;
+            const hoverY = local.y;
+            
+            // Sample data points for testing
+            const seriesData = [
+                { values: [0, 2.5, 5.0, 7.5, 10.0, 12.5, 15.0], cls: 'chg', label: 'Charge' },
+                { values: [0, -1.0, -2.0, -3.0, -4.0, -5.0, -6.0], cls: 'dchg', label: 'Discharge' },
+                { values: [50, 48, 46, 44, 42, 40, 38], cls: 'soc', label: 'Pack SOC' }
+            ];
+            
+            seriesData.forEach((item, seriesIndex) => {
+                const value = item.values[index];
+                if (value === null || value === undefined || Number.isNaN(value)) return;
+                
+                // Simple y mapping for testing
+                const seriesY = height - margin.bottom - (value / 20 * plotH);
+                const distance = Math.abs(hoverY - seriesY);
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    closestSeries = seriesIndex;
+                }
+            });
+            
+            // Show crosshair (simplified)
+            tooltip.hidden = false;
+            
+            // Reset all series styles
+            document.querySelectorAll('.chart-line').forEach(path => {
+                path.classList.remove('series-highlighted');
+            });
+            
+            // Highlight closest series
+            if (closestSeries >= 0) {
+                const highlightedPath = document.querySelector(`.chart-line.${seriesData[closestSeries].cls}`);
+                if (highlightedPath) {
+                    highlightedPath.classList.add('series-highlighted');
+                }
+            }
+            
+            // Build tooltip
+            tooltip.replaceChildren();
+            
+            // Add title
+            const timeTitle = el("div", "chart-tooltip-title");
+            timeTitle.textContent = `Time: ${index * 4}:00`; // Sample time
+            tooltip.appendChild(timeTitle);
+            
+            // Add series indicator
+            if (closestSeries >= 0) {
+                const item = seriesData[closestSeries];
+                const seriesIndicator = el("div", "chart-tooltip-series");
+                seriesIndicator.innerHTML = `<span class="series-indicator ${item.cls}"></span> ${item.label}`;
+                tooltip.appendChild(seriesIndicator);
+                
+                // Add data rows
+                const value = item.values[index];
+                const unit = item.label === 'Pack SOC' ? '%' : 'kWh';
+                const row = el("div", "chart-tooltip-row");
+                row.appendChild(el("span", null, "Value"));
+                row.appendChild(el("b", null, `${fmt(value, item.label === 'Pack SOC' ? 0 : 1)} ${unit}`));
+                tooltip.appendChild(row);
+                
+                // Add raw value
+                const rawRow = el("div", "chart-tooltip-row chart-tooltip-raw");
+                rawRow.appendChild(el("span", null, "Raw"));
+                rawRow.appendChild(el("b", null, `${value}`));
+                tooltip.appendChild(rawRow);
+            } else {
+                const noDataRow = el("div", "chart-tooltip-no-data");
+                noDataRow.textContent = "No data available for this time";
+                tooltip.appendChild(noDataRow);
+            }
+            
+            // Position tooltip
+            const rect = container.getBoundingClientRect();
+            let left = event.clientX - rect.left + 14;
+            let top = event.clientY - rect.top + 14;
+            const tooltipWidth = tooltip.offsetWidth;
+            const tooltipHeight = tooltip.offsetHeight;
+            if (left + tooltipWidth > rect.width - 8) left = event.clientX - rect.left - tooltipWidth - 14;
+            if (top + tooltipHeight > rect.height - 8) top = event.clientY - rect.top - tooltipHeight - 14;
+            tooltip.style.left = `${Math.max(8, left)}px`;
+            tooltip.style.top = `${Math.max(8, top)}px`;
+        };
+        
+        // Add event listeners
+        const overlay = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        overlay.setAttribute("x", margin.left);
+        overlay.setAttribute("y", margin.top);
+        overlay.setAttribute("width", plotW);
+        overlay.setAttribute("height", plotH);
+        overlay.setAttribute("class", "chart-overlay");
+        overlay.style.fill = "transparent";
+        overlay.style.cursor = "crosshair";
+        svg.appendChild(overlay);
+        
+        overlay.addEventListener("pointermove", showHover);
+        overlay.addEventListener("pointerleave", hideHover);
+        overlay.addEventListener("pointercancel", hideHover);
+        
+        // Add CSS for series highlighting
+        const style = document.createElement("style");
+        style.textContent = `
+            .series-highlighted {
+                stroke-width: 3.5 !important;
+                filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.5));
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>

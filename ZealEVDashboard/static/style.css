@@ -917,3 +917,60 @@ main > .panel {
     stroke-width: 2;
     r: 4.5;
 }
+
+.hover-dot-highlighted {
+    stroke-width: 3;
+    r: 6;
+}
+
+.chart-overlay {
+    fill: transparent;
+    cursor: crosshair;
+}
+
+.chart-tooltip-series {
+    display: flex;
+    align-items: center;
+    margin: 6px 0;
+    font-size: 0.78rem;
+    color: #94a3b8;
+}
+
+.series-indicator {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    margin-right: 8px;
+    display: inline-block;
+}
+
+.series-indicator.chg {
+    background: #22c55e;
+}
+
+.series-indicator.dchg {
+    background: #f87171;
+}
+
+.series-indicator.soc {
+    background: #38bdf8;
+}
+
+.chart-tooltip-no-data {
+    color: #64748b;
+    font-style: italic;
+    text-align: center;
+    padding: 8px 0;
+}
+
+.chart-tooltip-raw {
+    font-size: 0.75rem;
+    color: #64748b;
+    border-top: 1px solid #334155;
+    padding-top: 4px;
+    margin-top: 4px;
+}
+
+.chart-tooltip-series + .chart-tooltip-row {
+    margin-top: 8px;
+}

@@ -321,6 +321,19 @@ function renderHourlyChart(payload) {
         });
     });
 
+    // Add CSS for series highlighting
+    const style = document.createElement("style");
+    style.textContent = `
+        .series-highlighted {
+            stroke-width: 3.5 !important;
+            filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.5));
+        }
+        .hover-dot-highlighted {
+            filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.8));
+        }
+    `;
+    document.head.appendChild(style);
+
     const leftTitle = svgEl("text", {
         x: 16, y: height / 2, class: "chart-axis-title",
         transform: `rotate(-90 16 ${height / 2})`, "text-anchor": "middle",
@@ -379,33 +392,108 @@ function renderHourlyChart(payload) {
             : Math.min(rows.length - 1, Math.max(0, Math.round(ratio * (rows.length - 1))));
         const x = xFor(index);
 
+        // Find which series is closest to the hover point
+        let closestSeries = -1;
+        let minDistance = Infinity;
+        const hoverY = local.y;
+
+        series.forEach((item, seriesIndex) => {
+            const value = item.values[index];
+            if (value === null || value === undefined || Number.isNaN(value)) return;
+
+            const seriesY = item.yFor(value);
+            const distance = Math.abs(hoverY - seriesY);
+            if (distance < minDistance) {
+                minDistance = distance;
+                closestSeries = seriesIndex;
+            }
+        });
+
+        // Show crosshair and highlight closest series
         crosshair.setAttribute("x1", x);
         crosshair.setAttribute("x2", x);
         crosshair.setAttribute("visibility", "visible");
 
+        // Reset all series styles
+        series.forEach((item, seriesIndex) => {
+            const path = svg.querySelector(`.chart-line.${item.cls}`);
+            if (path) {
+                path.classList.remove("series-highlighted");
+            }
+        });
+
+        // Highlight closest series
+        if (closestSeries >= 0) {
+            const highlightedPath = svg.querySelector(`.chart-line.${series[closestSeries].cls}`);
+            if (highlightedPath) {
+                highlightedPath.classList.add("series-highlighted");
+            }
+        }
+
+        // Show hover dots for closest series only
         hoverDots.forEach((dot, seriesIndex) => {
             const value = series[seriesIndex].values[index];
             if (value === null || value === undefined || Number.isNaN(value)) {
                 dot.setAttribute("visibility", "hidden");
                 return;
             }
-            dot.setAttribute("cx", x);
-            dot.setAttribute("cy", series[seriesIndex].yFor(value));
-            dot.setAttribute("visibility", "visible");
+
+            if (seriesIndex === closestSeries) {
+                dot.setAttribute("cx", x);
+                dot.setAttribute("cy", series[seriesIndex].yFor(value));
+                dot.setAttribute("visibility", "visible");
+                dot.classList.add("hover-dot-highlighted");
+            } else {
+                dot.setAttribute("visibility", "hidden");
+                dot.classList.remove("hover-dot-highlighted");
+            }
         });
 
+        // Build tooltip with only non-null values for closest series
         tooltip.replaceChildren();
-        tooltip.appendChild(el("div", "chart-tooltip-title", labels[index] || ""));
-        [
-            ["Charge", fmt(chg[index], 2), "kWh"],
-            ["Discharge", fmt(dchg[index], 2), "kWh"],
-            ["Pack SOC", fmt(soc[index], 1), "%"],
-        ].forEach(([label, value, unit]) => {
-            const row = el("div", "chart-tooltip-row");
-            row.appendChild(el("span", null, label));
-            row.appendChild(el("b", null, `${value} ${unit}`));
-            tooltip.appendChild(row);
-        });
+        
+        // Add title with exact time
+        const timeTitle = el("div", "chart-tooltip-title");
+        timeTitle.textContent = labels[index] || "";
+        tooltip.appendChild(timeTitle);
+
+        // Add series indicator
+        if (closestSeries >= 0) {
+            const seriesIndicator = el("div", "chart-tooltip-series");
+            const seriesName = series[closestSeries].label;
+            const seriesColor = series[closestSeries].cls.replace("series-", "");
+            seriesIndicator.innerHTML = `<span class="series-indicator ${seriesColor}"></span> ${seriesName}`;
+            tooltip.appendChild(seriesIndicator);
+        }
+
+        // Add data rows for closest series (if any)
+        let hasData = false;
+        if (closestSeries >= 0) {
+            const item = series[closestSeries];
+            const value = item.values[index];
+            if (value !== null && value !== undefined && !Number.isNaN(value)) {
+                const unit = item.label === "Pack SOC" ? "%" : "kWh";
+                const row = el("div", "chart-tooltip-row");
+                row.appendChild(el("span", null, "Value"));
+                row.appendChild(el("b", null, `${fmt(value, item.label === "Pack SOC" ? 1 : 2)} ${unit}`));
+                tooltip.appendChild(row);
+                
+                // Add raw value
+                const rawRow = el("div", "chart-tooltip-row chart-tooltip-raw");
+                rawRow.appendChild(el("span", null, "Raw"));
+                rawRow.appendChild(el("b", null, `${value}`));
+                tooltip.appendChild(row);
+                
+                hasData = true;
+            }
+        }
+
+        // Show "No data" if no series has data at this point
+        if (!hasData) {
+            const noDataRow = el("div", "chart-tooltip-no-data");
+            noDataRow.textContent = "No data available for this time";
+            tooltip.appendChild(noDataRow);
+        }
 
         tooltip.hidden = false;
         const rect = container.getBoundingClientRect();
