@@ -1,183 +1,140 @@
-import mysql.connector
-import time
 import os
 import sys
-from collections import defaultdict
+
+import mysql.connector
 
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 from config_loader import load_config
 
-_ems_db = load_config().get("emsDB", {})
-
-emsdb = mysql.connector.connect(
-    host=_ems_db.get("host"),
-    user=_ems_db.get("user"),
-    password=_ems_db.get("password"),
-    database=_ems_db.get("database"),
-    port=_ems_db.get("port")
-)
+NUM_STRINGS = 5  # ioeBatteryData.strings ranges from 1 to 5
 
 
-def process_station(cursor, table, st_prefix):
-    cursor.execute(f"""
-        SELECT batteryStatus,
-               chargingEnergy,
-               dischargingEnergy,
-               packUsableSOC,
-               recordTimestamp
-        FROM {table}
-        WHERE date(recordTimestamp) >= '2025-10-31'
-        AND date(recordTimestamp) <= '2025-11-03'
-    """)
+def _bucket_key(polled_time, size):
+    """Return the floor of polled_time to the hour ('HH:00:00') or minute ('SS'->'00')."""
+    s = str(polled_time)
+    if size == "hour":
+        return s[0:14] + "00:00"
+    return s[0:17] + "00"  # minute
 
-    results = cursor.fetchall()
 
-    chgdict = defaultdict(float)
-    dchgdict = defaultdict(float)
+def _process_string(rows):
+    chg_by_min = {}
+    dchg_by_min = {}
+    soc_by_hour = {}
 
-    chgmin = defaultdict(list)
-    dchgmin = defaultdict(list)
+    for status, charging, discharging, pack_soc, polled_time in rows:
+        minute = _bucket_key(polled_time, "minute")
+        if status == "CHG" and charging is not None:
+            chg_by_min.setdefault(minute, []).append(charging)
+        elif status == "DCHG" and discharging is not None:
+            dchg_by_min.setdefault(minute, []).append(discharging)
 
-    packdict = defaultdict(list)
+        if pack_soc is not None and pack_soc <= 100:
+            hour = _bucket_key(polled_time, "hour")
+            soc_by_hour.setdefault(hour, []).append(pack_soc)
 
-    chglist = []
-    dchglist = []
+    # cumulative-counter -> per-minute delta series, sorted by time
+    chg_series = sorted((m, max(v)) for m, v in chg_by_min.items())
+    dchg_series = sorted((m, max(v)) for m, v in dchg_by_min.items())
 
-    # -------------------------
-    # build minute level data
-    # -------------------------
-    for status, chg, dchg, soc, ts in results:
+    chg_by_hour = {}
+    for i in range(1, len(chg_series)):
+        delta = chg_series[i][1] - chg_series[i - 1][1]
+        if delta > 0:
+            hour = _bucket_key(chg_series[i][0], "hour")
+            chg_by_hour[hour] = chg_by_hour.get(hour, 0) + delta / 1000
 
-        minute = str(ts)[0:17] + "00"
-        hour = str(ts)[0:14] + "00:00"
+    dchg_by_hour = {}
+    for i in range(1, len(dchg_series)):
+        delta = dchg_series[i][1] - dchg_series[i - 1][1]
+        if delta > 0:
+            hour = _bucket_key(dchg_series[i][0], "hour")
+            dchg_by_hour[hour] = dchg_by_hour.get(hour, 0) + delta / 1000
 
-        if status == "CHG" and chg is not None:
-            chgmin[minute].append(chg)
+    hours = set(chg_by_hour) | set(dchg_by_hour) | set(soc_by_hour)
+    result = {}
+    for hour in hours:
+        result[hour] = {
+            "chg": round(abs(chg_by_hour[hour]), 2) if hour in chg_by_hour else None,
+            "dchg": round(-abs(dchg_by_hour[hour]), 2) if hour in dchg_by_hour else None,
+            "soc": max(soc_by_hour[hour]) if hour in soc_by_hour else None,
+        }
+    return result
 
-        elif status == "DCHG" and dchg is not None:
-            dchgmin[minute].append(dchg)
 
-        if soc is not None and soc <= 100:
-            packdict[hour].append(soc)
+def _upsert_hourly(awscur, string_num, hourly_data):
+    chg_col = f"st{string_num}chargingEnergy"
+    dchg_col = f"st{string_num}dischargingEnergy"
+    soc_col = f"st{string_num}packsoc"
 
-    # -------------------------
-    # cumulative lists
-    # -------------------------
-    for k in sorted(chgmin.keys()):
-        chglist.append([k, max(chgmin[k])])
+    sql = f"""
+        INSERT INTO IOEbatteryHourly (polledTime, {chg_col}, {dchg_col}, {soc_col})
+        VALUES (%s, %s, %s, %s)
+        ON DUPLICATE KEY UPDATE
+            {chg_col} = IFNULL(VALUES({chg_col}), {chg_col}),
+            {dchg_col} = IFNULL(VALUES({dchg_col}), {dchg_col}),
+            {soc_col} = IFNULL(VALUES({soc_col}), {soc_col})
+    """
+    values = []
+    for hour, vals in sorted(hourly_data.items()):
+        values.append((hour, vals["chg"], vals["dchg"], vals["soc"]))
+        print(f"[string {string_num}] {hour} -> "
+              f"chg={vals['chg']} dchg={vals['dchg']} soc={vals['soc']}")
 
-    for k in sorted(dchgmin.keys()):
-        dchglist.append([k, max(dchgmin[k])])
+    if values:
+        awscur.executemany(sql, values)
 
-    # -------------------------
-    # hourly charge
-    # -------------------------
-    for i in range(1, len(chglist)):
-        diff = chglist[i][1] - chglist[i - 1][1]
 
-        if 0 < abs(diff) < 1000:
-            hour = chglist[i][0][0:14] + "00:00"
-            chgdict[hour] += diff / 1000
+def _connect(section):
+    cfg = load_config().get(section, {})
+    return mysql.connector.connect(
+        host=cfg.get("host"),
+        user=cfg.get("user"),
+        password=cfg.get("password"),
+        database=cfg.get("database"),
+        port=cfg.get("port"),
+    )
 
-    # -------------------------
-    # hourly discharge
-    # -------------------------
-    for i in range(1, len(dchglist)):
-        diff = dchglist[i][1] - dchglist[i - 1][1]
 
-        if 0 < abs(diff) < 1000:
-            hour = dchglist[i][0][0:14] + "00:00"
-            dchgdict[hour] += diff / 1000
+def main():
+    emsdb = awsdb = None
+    try:
+        emsdb = _connect("emsDB")
+        awsdb = _connect("awsDB")
+        emscur = emsdb.cursor()
+        awscur = awsdb.cursor()
 
-    # -------------------------
-    # INSERT CHARGING
-    # -------------------------
-    for ts, val in chgdict.items():
-
-        sql = f"""
-        INSERT INTO IOEbatteryHourly
-        (polledTime,{st_prefix}chargingEnergy)
-        VALUES(%s,%s)
+        query = """
+            SELECT batteryStatus, chargingEnergy, dischargingEnergy,
+                   packUsableSOC, recordTimestamp
+            FROM ioeBatteryData
+            WHERE strings = %s AND recordTimestamp >= curdate()
         """
 
-        try:
-            cursor.execute(sql, (ts, abs(val)))
-            emsdb.commit()
+        for string_num in range(1, NUM_STRINGS + 1):
+            emscur.execute(query, (string_num,))
+            rows = emscur.fetchall()
+            hourly_data = _process_string(rows)
+            _upsert_hourly(awscur, string_num, hourly_data)
+            awsdb.commit()
+            print(f"Battery hourly upserted for string {string_num}: "
+                  f"{len(hourly_data)} hours")
 
-        except mysql.connector.errors.IntegrityError:
-            sql = f"""
-            UPDATE IOEbatteryHourly
-            SET {st_prefix}chargingEnergy=%s
-            WHERE polledTime=%s
-            """
-            cursor.execute(sql, (abs(val), ts))
-            emsdb.commit()
+        print("Ioe hourly updated")
 
-    # -------------------------
-    # INSERT SOC
-    # -------------------------
-    for ts, vals in packdict.items():
-
-        sql = f"""
-        INSERT INTO IOEbatteryHourly
-        (polledTime,{st_prefix}packsoc)
-        VALUES(%s,%s)
-        """
-
-        try:
-            cursor.execute(sql, (ts, max(vals)))
-            emsdb.commit()
-
-        except mysql.connector.errors.IntegrityError:
-            sql = f"""
-            UPDATE IOEbatteryHourly
-            SET {st_prefix}packsoc=%s
-            WHERE polledTime=%s
-            """
-            cursor.execute(sql, (max(vals), ts))
-            emsdb.commit()
-
-    # -------------------------
-    # INSERT DISCHARGING
-    # -------------------------
-    for ts, val in dchgdict.items():
-
-        sql = f"""
-        INSERT INTO IOEbatteryHourly
-        (polledTime,{st_prefix}dischargingEnergy)
-        VALUES(%s,%s)
-        """
-
-        try:
-            cursor.execute(sql, (ts, -abs(val)))
-            emsdb.commit()
-
-        except mysql.connector.errors.IntegrityError:
-            sql = f"""
-            UPDATE IOEbatteryHourly
-            SET {st_prefix}dischargingEnergy=%s
-            WHERE polledTime=%s
-            """
-            cursor.execute(sql, (-abs(val), ts))
-            emsdb.commit()
+    except mysql.connector.Error as e:
+        print(f"MySQL error in ioeHourly: {e}")
+        raise
+    finally:
+        for conn in (emsdb, awsdb):
+            if conn is not None:
+                try:
+                    conn.close()
+                except mysql.connector.Error:
+                    pass
 
 
-# =====================================================
-# MAIN LOOP
-# =====================================================
-
-while True:
-    cursor = emsdb.cursor()
-
-    process_station(cursor, "ioeSt1BatteryData", "st1")
-    process_station(cursor, "ioeSt2BatteryData", "st2")
-    process_station(cursor, "ioeSt3BatteryData", "st3")
-    process_station(cursor, "ioeSt4BatteryData", "st4")
-    process_station(cursor, "ioeSt5BatteryData", "st5")
-
-    cursor.close()
-
-    print("Completed cycle")
-    time.sleep(300)
+if __name__ == "__main__":
+    main()

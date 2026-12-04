@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Battery &amp; Convertor Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header>
+        <h1>Battery &amp; Convertor Dashboard</h1>
+        <div class="header-right">
+            <div id="dash-status" class="conn-status unknown">Loading...</div>
+            <a class="btn btn-nav" href="{{ url_for('index') }}">Control</a>
+            <a class="btn btn-nav" href="{{ url_for('logs') }}">Logs</a>
+            <a class="btn btn-logout" href="/logout">Logout</a>
+        </div>
+    </header>
+
+    <main>
+        <section class="panel">
+            <div class="panel-section">
+                <div class="panel-label">
+                    <h2>Battery Live</h2>
+                    <span id="battery-live-status" class="status-line">Loading...</span>
+                </div>
+                <div id="battery-cards" class="stat-grid">
+                    {% for n in range(1, 6) %}
+                    <div class="stat-card" data-string="{{ n }}">
+                        <div class="stat-card-title">String {{ n }}</div>
+                        <div class="stat-row"><span>Status</span><b class="live-state">-</b></div>
+                        <div class="stat-row"><span>Pre</span><b class="live-pre">-</b></div>
+                        <div class="stat-row"><span>Main</span><b class="live-main">-</b></div>
+                        <div class="stat-row"><span>Voltage</span><b class="live-volt">-</b></div>
+                        <div class="stat-row"><span>Current</span><b class="live-current">-</b></div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-section">
+                <div class="panel-label">
+                    <h2>Convertor</h2>
+                    <span id="convertor-status" class="status-line">Loading...</span>
+                </div>
+                <div id="convertor-cards" class="stat-grid"></div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-section">
+                <div class="panel-label">
+                    <h2>Battery History <span class="muted">(latest 50 rows)</span></h2>
+                    <span id="history-status" class="status-line">Loading...</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>String</th>
+                                <th>Status</th>
+                                <th>Voltage</th>
+                                <th>Current</th>
+                                <th>Pack SOC</th>
+                                <th>Usable SOC</th>
+                                <th>Chg Energy</th>
+                                <th>Dchg Energy</th>
+                                <th>Available Energy</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-section">
+                <div class="panel-label">
+                    <h2>Hourly Battery <span class="muted">(today)</span></h2>
+                    <span id="hourly-status" class="status-line">Loading...</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Chg (kWh)</th>
+                                <th>Dchg (kWh)</th>
+                                <th>Pack SOC</th>
+                                <th>Available Energy</th>
+                                <th>Idle</th>
+                            </tr>
+                        </thead>
+                        <tbody id="hourly-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+</body>
+</html>
