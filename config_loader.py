@@ -13,7 +13,17 @@ import json
 import os
 
 _ROOT = os.path.dirname(os.path.abspath(__file__))
-_DEFAULT_CONFIG_PATH = os.path.join(_ROOT, "config", "settings.json")
+
+
+def _candidate_paths():
+    """Config locations, in priority order (excluding ZEALEV_CONFIG)."""
+    cwd = os.getcwd()
+    return [
+        os.path.join(_ROOT, "config", "settings.json"),
+        os.path.join(os.path.dirname(_ROOT), "config", "settings.json"),
+        os.path.join(cwd, "config", "settings.json"),
+        os.path.join(os.path.dirname(cwd), "config", "settings.json"),
+    ]
 
 # (section, key, env var name, cast)
 _ENV_OVERRIDES = [
@@ -53,7 +63,16 @@ _ENV_OVERRIDES = [
 
 
 def config_path():
-    return os.environ.get("ZEALEV_CONFIG", _DEFAULT_CONFIG_PATH)
+    override = os.environ.get("ZEALEV_CONFIG")
+    if override:
+        return override
+    candidates = _candidate_paths()
+    for path in candidates:
+        if os.path.isfile(path):
+            return path
+    raise FileNotFoundError(
+        "config/settings.json not found. Searched:\n  " + "\n  ".join(candidates)
+    )
 
 
 def load_config():
